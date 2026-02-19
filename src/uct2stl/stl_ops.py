@@ -29,10 +29,9 @@ def _read_lstl(file_path: str | pathlib.Path) -> np.memmap:
     total_mem = psutil.virtual_memory().total
 
     if fsize < total_mem:
-        warnings.warn(textwrap.wrap(
+        warnings.warn(textwrap.fill(
             f"The file size ({fsize} bytes) is smaller than the available system memory ({total_mem} bytes). "
-            "Consider using an in-memory approach for faster access if you have enough RAM."
-            "Returining a memory-mapped array for consistency"
+            "Consider using an in-memory approach for faster access if you have enough RAM. "
         ))
 
     # headers are 80B
@@ -42,7 +41,7 @@ def _read_lstl(file_path: str | pathlib.Path) -> np.memmap:
     n_faces = (fsize - 84) // 50
 
     facet_dtypes = np.dtype([
-        ('normal', 'f4', (3,3)),
+        ('normal', 'f4', (3,)),
         ('vertices', 'f4', (3,3)),
         ('attr_byte_count', 'u2')
     ])
@@ -56,10 +55,9 @@ def _mmap2pv(mm: np.memmap, n_blocks: int) -> pv.MultiBlock:
     
     blocks = pv.MultiBlock()
     chunk_size = len(mm) // n_blocks
-    z_coords = mm['vertices'][0,0,:]
+    # Extract Z coordinate of first vertex of every triangle for sorting
+    z_coords = mm['vertices'][:, 0, 2]
     sorted_indices = np.argsort(z_coords)
-
-
 
     for i in trange(n_blocks, desc="Processing STL blocks"):
         start = i * chunk_size
@@ -83,7 +81,7 @@ def _get_gpu_vram() -> int:
     try:
         command = "nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits"
         free_ram_mb = int(sub.check_output(command.split()).decode().strip())
-        return free_ram_mb
+        return free_ram_mb * 1024 * 1024
     except:
         return None
 
